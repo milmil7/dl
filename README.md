@@ -63,9 +63,11 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
+If you pushed tags before the workflow existed on `main`, nothing runs retroactively.
+Create a new tag (or delete + re-push a tag) to trigger the workflow.
+
 The workflow creates a GitHub Release and uploads platform builds for:
 
 - Windows (zip)
 - macOS (tar.gz)
 - Linux (tar.gz)
-

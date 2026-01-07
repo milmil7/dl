@@ -4,12 +4,20 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build/release (e.g. v0.1.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   build-and-upload:
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     strategy:
       fail-fast: false
       matrix:
@@ -18,8 +26,12 @@ jobs:
             target: x86_64-unknown-linux-gnu
             ext: ""
             archive: tar.gz
-          - os: macos-latest
+          - os: macos-13
             target: x86_64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
             ext: ""
             archive: tar.gz
           - os: windows-latest
@@ -32,6 +44,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -51,7 +65,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/dl${{ matrix.ext }}" "dist/dl${{ matrix.ext }}"
-          tar -C dist -czf "dl-${{ github.ref_name }}-${{ matrix.target }}.${{ matrix.archive }}" "dl${{ matrix.ext }}"
+          tar -C dist -czf "dl-${{ env.RELEASE_TAG }}-${{ matrix.target }}.${{ matrix.archive }}" "dl${{ matrix.ext }}"
 
       - name: Package (windows)
         if: runner.os == 'Windows'
@@ -59,12 +73,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "target\${{ matrix.target }}\release\dl${{ matrix.ext }}" "dist\dl${{ matrix.ext }}"
-          Compress-Archive -Path "dist\dl${{ matrix.ext }}" -DestinationPath "dl-${{ github.ref_name }}-${{ matrix.target }}.${{ matrix.archive }}" -Force
+          Compress-Archive -Path "dist\dl${{ matrix.ext }}" -DestinationPath "dl-${{ env.RELEASE_TAG }}-${{ matrix.target }}.${{ matrix.archive }}" -Force
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
           generate_release_notes: true
           files: |
-            dl-${{ github.ref_name }}-${{ matrix.target }}.${{ matrix.archive }}
-
+            dl-${{ env.RELEASE_TAG }}-${{ matrix.target }}.${{ matrix.archive }}
